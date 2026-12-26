@@ -170,8 +170,11 @@ from the clean re-run.)*
 
 ## 7. Known limitations (state these in any writeup)
 
-1. **Single model** (`gpt-4o-mini`). Not yet validated on a second model —
-   needed before claiming the effect generalizes across providers.
+1. **Single model** (`gpt-4o-mini`). Not yet validated on a second model for
+   *this specific chunking comparison* — needed before claiming the chunking
+   effect (§4–6) generalizes across providers. (A separate, differently-scoped
+   study *did* run three models — see §10 — but it tests prefix-length
+   false-flagging, not chunk-on/off recall, so it does not close this gap.)
 2. **No `max_claims`-only ablation yet.** Chunking changes two things at
    once: it splits the input *and* it removes the global 20-claim cap
    (making it per-chunk instead). It has not been shown that chunking is
@@ -269,3 +272,110 @@ python -u run_largescale_batched.py
   the active ingredient.
 - Do not frame either as a novel algorithm or theoretical contribution —
   neither is.
+- **Third claim, from a separate benchmark (§10):** "Self-verification
+  stability (agreement between repeated verifier calls, the mechanism behind
+  Varity's VSS metric) and susceptibility to a length-dependent false-flag
+  bias both vary by model family — tested across gpt-4o-mini, Qwen3.6-35B,
+  and Llama-3.3-70B." Frame as preliminary/confirmatory-on-a-reused-sample
+  (see §10's limitations) rather than a standalone result — useful as
+  motivating evidence for a cross-provider verification design, not yet
+  strong enough to cite on its own without an independent replication.
+
+---
+
+## 10. Cross-model verification-stability study (`benchmark_v0.3`, separate benchmark)
+
+**This is a different benchmark from §1–9** — different directory
+(`benchmarking/benchmark_v0.3/`), different question, different passages. It
+does not test chunking. It tests whether the length-dependent false-flag
+problem found in the v0.2 pilot (any-flag rejected 83–98% of factual WikiBio
+passages) is specific to gpt-4o-mini, and how self-verification stability
+compares across model families. Preregistered before any v0.3 API call
+(`preregistration.md`, committed first); raw output in `results/analysis_v03.json`.
+
+### Design
+- **Models:** `openai/gpt-4o-mini`, `qwen/qwen3.6-35b-a3b`, `meta-llama/llama-3.3-70b-instruct`
+  (the third added specifically to satisfy an "at least 3 models" requirement).
+- **Passages:** the same 56 (of 60 usable) factual WikiBio passages from the
+  v0.2 pilot — **not an independent sample**; the prefix design and strict
+  flag below were chosen after seeing the v0.2 result, so this is confirmatory
+  only for the new model (Llama) and the new flag (strict).
+- **Prefix design:** instead of comparing passages of different lengths
+  (confounded with topic/content), each passage's own sub-claim list is
+  truncated to the first n claims, n ∈ {3, 6, 9, 12}, holding the passage set
+  fixed across n.
+- **Strict vs. lenient flag:** *lenient* = flagged if one verifier call
+  (k=0) returns non-`supported` (the original v0.2 definition). *strict* =
+  flagged only if two independent calls (k=0 at T=0, k=1 at T=0.7) **both**
+  return non-`supported` — an attempt to fix the false-flag problem by
+  requiring agreement.
+- **Analysis:** cloglog fit of P(flag)=1-exp(-exp(a+β·log n)) per model per
+  flag, with a passage-cluster bootstrap (2,000 resamples) for the 95% CI on
+  β. β=0 would mean length-invariant; β=1 is the "independent-per-claim"
+  compound-rejection model. 3 models × 2 flags = 6 preregistered tests, no
+  multiplicity correction.
+
+### Results
+
+| Model | Flag | β (length sensitivity) | 95% CI | Flag rate, n=3→12 | False-flag rate | True-flag rate | F1 (n=121) | κ(k0,k1) |
+|---|---|---|---|---|---|---|---|---|
+| gpt-4o-mini | strict | 1.235 | [0.898, 1.670] | 43%→95% | 0.983 | 1.000 | 0.674 | **0.950** |
+| qwen3.6-35b-a3b | strict | 1.298 | [0.926, 1.796] | 18%→71% | 0.800 | 0.967 | 0.702 | **0.813** |
+| llama-3.3-70b | strict | 0.910 | [0.628, 1.274] | 30%→73% | 0.867 | 1.000 | 0.701 | **0.942** |
+
+(Lenient-flag numbers are close to strict for all three models — see
+`results/analysis_v03.json` for the full table, including lenient β/CI and
+F1.) Parse rate was 100% for all three models; all six preregistered
+prefix tests returned `SUPPORTED` (CI excludes 0, includes 1).
+
+### Interpretation
+
+1. **The length-dependent false-flagging artifact is not specific to
+   gpt-4o-mini.** All three models show β credibly > 0 — the probability a
+   passage gets *any* flag rises with how many sub-claims it has, regardless
+   of model family. This generalizes a finding that could otherwise be
+   dismissed as an OpenAI-specific quirk: it's a structural property of
+   "verify every sub-claim independently and flag if any one trips" designs.
+   Llama-3.3 is the most length-robust of the three (β=0.91, flattest curve);
+   gpt-4o-mini and Qwen3.6 are both steeper (β≈1.2–1.3, closer to treating
+   each claim as an independent rejection chance).
+2. **gpt-4o-mini has the worst F1 of the three despite the best recall.**
+   Its true-flag rate is a perfect 1.000, but its false-flag rate is also
+   saturated at 0.983 — it is flagging almost every passage, true or false,
+   so the "perfect recall" is not earning its keep. Qwen3.6 and Llama3.3 are
+   both more conservative (false-flag 0.80 and 0.87) and both score higher
+   F1 (0.70 vs. 0.67) as a result. The cheapest, most commonly used model in
+   this comparison is the weakest discriminator.
+3. **κ(k0,k1) — agreement between the two independent verifier calls — is
+   the most Varity-relevant number here**, since verdict disagreement across
+   repeated/recursive verification is exactly what the VSS metric
+   (`flip_count`) is designed to detect. gpt-4o-mini and Llama-3.3 agree with
+   themselves "almost always" (κ=0.95, 0.94). Qwen3.6 agrees with itself
+   noticeably less (κ=0.81) — still "substantial" by convention, but a full
+   tier below the other two. This is a direct, testable claim: *self-verification
+   stability is not uniform across model families*, which argues against
+   assuming one model's recursive self-check is as trustworthy as another's,
+   and supports Varity's cross-check design (verifying with a second,
+   different provider) rather than relying on same-model recursion alone.
+4. **The strict flag did not fix the underlying problem.** Requiring
+   agreement between k=0 and k=1 barely moved the false-flag rate (still
+   80–98%), because k=0/k=1 agreement is already high (κ 0.81–0.95) — the two
+   calls mostly agree with each other, including when they agree *wrongly*.
+   Two correlated calls from one model are not independent annotators; this
+   was flagged as a limitation before the run and the result confirms it.
+
+### Limitations
+- Same 56 passages as the v0.2 pilot — not an independent replication; the
+  design was chosen after seeing v0.2's result.
+- Decomposer fixed to gpt-4o-mini across all three verifier models (shared
+  confound — differences could partly reflect decomposition quality, not
+  only verification quality).
+- Two repeated calls from the same model are correlated, not independent
+  raters; κ here measures self-consistency, not inter-rater reliability
+  against ground truth.
+- n=121 passage-claims for the F1/κ numbers, n=56 passages for the β fit —
+  modest sample; 6 preregistered tests with no multiplicity correction.
+- WikiBio factual class contains known minor inaccuracies (noted in
+  `preregistration.md`).
+
+---

@@ -111,6 +111,12 @@ python -m varity.cli demo
 ---
 
 ## Changelog
+- **0.3.5** — README now reports two separately-scoped benchmark studies side by side:
+  Case 1 (single-model `gpt-4o-mini` chunking ablation, previously the only one shown) and
+  Case 2 (multi-model `gpt-4o-mini` / `Qwen3.6-35B` / `Llama-3.3-70B` verification-stability
+  study, newly added). Added a narrated preprint draft (`benchmarking/preprint_draft/`)
+  combining both cases with regenerated figures, pseudocode, and a references list.
+  No functional/code changes.
 - **0.3.4** — Repo reorganized into version-scoped folders (`Varity v0.1/`, `Varity v0.3/`);
   CI/publish workflows updated for the new layout and a Python 3.9 runner that GitHub no
   longer supports was dropped from the test matrix; fixed a lint-config bug (a stray
@@ -132,6 +138,25 @@ Full per-release notes: [`benchmarking/releases/`](benchmarking/releases/).
 ---
 
 ## Benchmarks
+
+Two separately-scoped benchmark studies are reported below, run on different data with
+different models and different research questions — they are presented as **Case 1** and
+**Case 2** rather than merged into one narrative, so neither result is overstated as
+validating the other.
+
+| | Case 1 — Chunking ablation | Case 2 — Cross-model verification stability |
+|---|---|---|
+| Question | Does chunking before claim decomposition improve recall/F1? | Is the false-flag bias and recursive-verification stability (VSS's mechanism) specific to one model? |
+| Models | `gpt-4o-mini` only | `gpt-4o-mini`, `Qwen3.6-35B`, `Llama-3.3-70B` |
+| Data | 768-doc multi-domain corpus (HaluEval + WikiBio), n=40 and n=80 samples | 56 WikiBio factual passages (reused from the v0.2 pilot) |
+| Preregistered | No (methodology iteratively corrected — see below) | Yes — [`benchmark_v0.3/preregistration.md`](benchmarking/benchmark_v0.3/preregistration.md) |
+
+Full narrated write-up combining both cases, with regenerated figures, pseudocode, and a
+references list: [`benchmarking/preprint_draft/DRAFT.md`](benchmarking/preprint_draft/DRAFT.md).
+
+---
+
+## Case 1: Single-model chunking study (`gpt-4o-mini`)
 
 Full writeup and reproduction guide:
 [`benchmarking/longdoc_chunking_results/PUBLISHABLE_RESULTS.md`](benchmarking/longdoc_chunking_results/PUBLISHABLE_RESULTS.md).
@@ -175,8 +200,11 @@ cases, so the recall gain isn't a precision trade-off. Absolute recall is still 
 (26–28%) even with chunking on — most hallucinated units are still missed; that's the next
 ceiling to address.
 
-### Honest limitations
-- **Single model** (`gpt-4o-mini`) — not yet validated across providers.
+### Honest limitations (Case 1)
+- **Single model** (`gpt-4o-mini`) for *this specific chunking comparison* — not yet
+  validated across providers. Case 2 below does test multiple providers, but for a
+  different question (false-flag/verdict-stability behavior, not chunk-on/off recall), so
+  it does not close this particular gap.
 - **No `max_claims`-only ablation.** Chunking both splits the input *and* removes the global
   20-claim cap (making it per-chunk). It hasn't been shown that chunking itself — not just
   the cap removal — drives the effect. This is the critical next experiment.
@@ -186,7 +214,7 @@ ceiling to address.
 - Both n=40 and n=80 cases draw from the same dataset — no held-out replication corpus used
   yet for this specific comparison.
 
-### Reproduce
+### Reproduce (Case 1)
 ```bash
 cd "Varity v0.3/benchmarking/longdoc_chunking_results"
 python build_largescale_dataset.py     # rebuild dataset (already built at data/)
@@ -195,6 +223,55 @@ python -u run_largescale_batched.py    # resumable; CHECKPOINTS = [6, 20, 40, 60
 Requires `OPENROUTER_API_KEY` in `.env` inside `benchmarking/longdoc_chunking_results/`. If any result row has
 `num_claims == 0` in both conditions, it's a provider failure (rate limit/key cap) — purge
 and re-run those `doc_id`s before trusting cumulative stats (see PUBLISHABLE_RESULTS.md §8).
+
+---
+
+## Case 2: Multi-model verification-stability study (`gpt-4o-mini`, `Qwen3.6-35B`, `Llama-3.3-70B`)
+
+A separate, preregistered benchmark (`benchmarking/benchmark_v0.3/`) tests whether two core
+verification behaviors are specific to one model or hold across model families: (1) does the
+chance of a false flag rise with how many sub-claims a passage has, and (2) how often does a
+model agree with its own verdict across two independent verification calls — the mechanism
+Varity's VSS (Verdict Stability Score) depends on.
+
+| Model | Length-sensitivity β (strict, 95% CI) | False-flag rate | F1 (n=121) | Self-consistency κ(k0,k1) |
+|---|---|---|---|---|
+| `gpt-4o-mini` | 1.235 [0.898, 1.670] | 0.983 | 0.674 | **0.950** |
+| `qwen3.6-35b-a3b` | 1.298 [0.926, 1.796] | 0.800 | 0.702 | **0.813** |
+| `meta-llama/llama-3.3-70b` | 0.910 [0.628, 1.274] | 0.867 | 0.701 | **0.942** |
+
+**Findings:**
+- The length-dependent false-flag bias is **not specific to gpt-4o-mini** — all three
+  models show a statistically supported rise in false-flagging as claim count grows
+  (95% CI excludes β=0 for all three). `llama-3.3-70b` is the most length-robust (β=0.91);
+  `gpt-4o-mini` and `qwen3.6` are both steeper (β≈1.2–1.3).
+- `gpt-4o-mini` has the **worst F1 of the three** despite perfect recall (true-flag rate
+  1.000) — its false-flag rate is also saturated (0.983), meaning it flags almost every
+  passage regardless of whether it's actually hallucinated.
+- **Self-consistency (κ) is where Qwen3.6 stands out: 0.81 vs. 0.95/0.94 for the other
+  two** — a full tier below on the exact metric Varity's VSS is built on. This is
+  preliminary evidence that recursive self-verification reliability is not uniform across
+  model families, and motivates cross-provider verification over same-model recursion
+  alone.
+
+### Honest limitations (Case 2)
+Reuses the same 56 WikiBio passages as an earlier v0.2 pilot (not an
+independent sample); claim decomposition was done by `gpt-4o-mini` for all three verifier
+models (a shared confound); κ measures a model's agreement with itself across two calls, not
+accuracy against ground truth; n=56–121 is modest. See
+[`benchmarking/benchmark_v0.3/preregistration.md`](benchmarking/benchmark_v0.3/preregistration.md)
+for the full preregistered design and
+[`benchmarking/preprint_draft/DRAFT.md`](benchmarking/preprint_draft/DRAFT.md) for the full
+narrated write-up with figures, pseudocode, and a references list.
+
+### Reproduce (Case 2)
+```bash
+cd "Varity v0.3/benchmarking/benchmark_v0.3"
+# see preregistration.md for the full preregistered design, models, and budget caps
+```
+Raw results: [`benchmark_v0.3/results/analysis_v03.json`](benchmarking/benchmark_v0.3/results/analysis_v03.json).
+
+---
 
 ### Release notes
 Per-version changelogs and PyPI publish checklists: [`benchmarking/releases/`](benchmarking/releases/)
