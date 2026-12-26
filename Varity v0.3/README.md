@@ -114,9 +114,7 @@ python -m varity.cli demo
 - **0.3.5** — README now reports two separately-scoped benchmark studies side by side:
   Case 1 (single-model `gpt-4o-mini` chunking ablation, previously the only one shown) and
   Case 2 (multi-model `gpt-4o-mini` / `Qwen3.6-35B` / `Llama-3.3-70B` verification-stability
-  study, newly added). Added a narrated preprint draft (`benchmarking/preprint_draft/`)
-  combining both cases with regenerated figures, pseudocode, and a references list.
-  No functional/code changes.
+  study, newly added). No functional/code changes.
 - **0.3.4** — Repo reorganized into version-scoped folders (`Varity v0.1/`, `Varity v0.3/`);
   CI/publish workflows updated for the new layout and a Python 3.9 runner that GitHub no
   longer supports was dropped from the test matrix; fixed a lint-config bug (a stray
@@ -150,9 +148,6 @@ validating the other.
 | Models | `gpt-4o-mini` only | `gpt-4o-mini`, `Qwen3.6-35B`, `Llama-3.3-70B` |
 | Data | 768-doc multi-domain corpus (HaluEval + WikiBio), n=40 and n=80 samples | 56 WikiBio factual passages (reused from the v0.2 pilot) |
 | Preregistered | No (methodology iteratively corrected — see below) | Yes — [`benchmark_v0.3/preregistration.md`](benchmarking/benchmark_v0.3/preregistration.md) |
-
-Full narrated write-up combining both cases, with regenerated figures, pseudocode, and a
-references list: [`benchmarking/preprint_draft/DRAFT.md`](benchmarking/preprint_draft/DRAFT.md).
 
 ---
 
@@ -260,9 +255,7 @@ independent sample); claim decomposition was done by `gpt-4o-mini` for all three
 models (a shared confound); κ measures a model's agreement with itself across two calls, not
 accuracy against ground truth; n=56–121 is modest. See
 [`benchmarking/benchmark_v0.3/preregistration.md`](benchmarking/benchmark_v0.3/preregistration.md)
-for the full preregistered design and
-[`benchmarking/preprint_draft/DRAFT.md`](benchmarking/preprint_draft/DRAFT.md) for the full
-narrated write-up with figures, pseudocode, and a references list.
+for the full preregistered design.
 
 ### Reproduce (Case 2)
 ```bash

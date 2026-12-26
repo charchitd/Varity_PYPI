@@ -27,3 +27,6 @@ varity-js/
 .ruff_cache/
 .coverage
 coverage/
+
+# Local-only preprint draft (not for publication in this repo)
+Varity v0.3/benchmarking/preprint_draft/
