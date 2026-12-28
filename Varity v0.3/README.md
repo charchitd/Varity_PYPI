@@ -111,6 +111,8 @@ python -m varity.cli demo
 ---
 
 ## Changelog
+- **0.3.6** — Case 1/2 benchmark sections now carry short plain-language descriptions
+  instead of bare documentation links. No functional/code changes.
 - **0.3.5** — README now reports two separately-scoped benchmark studies side by side:
   Case 1 (single-model `gpt-4o-mini` chunking ablation, previously the only one shown) and
   Case 2 (multi-model `gpt-4o-mini` / `Qwen3.6-35B` / `Llama-3.3-70B` verification-stability
@@ -153,11 +155,10 @@ validating the other.
 
 ## Case 1: Single-model chunking study (`gpt-4o-mini`)
 
-Full writeup and reproduction guide:
-[`benchmarking/longdoc_chunking_results/PUBLISHABLE_RESULTS.md`](benchmarking/longdoc_chunking_results/PUBLISHABLE_RESULTS.md).
-Supporting docs: [`LARGESCALE_DATASET.md`](benchmarking/longdoc_chunking_results/LARGESCALE_DATASET.md),
-[`LONG_DOC_VALIDATION.md`](benchmarking/longdoc_chunking_results/LONG_DOC_VALIDATION.md),
-[`LONG_DOC_STUDY.md`](benchmarking/longdoc_chunking_results/LONG_DOC_STUDY.md).
+Tests whether splitting a long document into chunks before claim decomposition — instead of
+decomposing the whole document at once under a single claim cap — improves how many
+hallucinated units the pipeline catches. Run on a 768-document multi-domain corpus
+(HaluEval + WikiBio) at n=40 and n=80 samples, using `gpt-4o-mini` only.
 
 ### What's actually novel
 | Claim | Status |
