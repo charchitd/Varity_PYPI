@@ -1,7 +1,7 @@
 # Varity v0.3 — Recursive Self-Checking for LLM Hallucination Reduction
 
 [![PyPI](https://img.shields.io/pypi/v/varity.svg)](https://pypi.org/project/varity/)
-[![Downloads](https://img.shields.io/pypi/dm/varity.svg)](https://pypi.org/project/varity/)
+[![Downloads](https://static.pepy.tech/badge/varity)](https://pepy.tech/project/varity)
 
 Varity is a Python library (`pip install varity`) that takes any LLM response, decomposes it
 into atomic claims, recursively verifies each claim using the LLM itself, and returns
